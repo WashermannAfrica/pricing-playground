@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Washermann · Work It Out Yourself</title>
+<link rel="icon" type="image/png" href="mark.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<header>
+  <div class="brand"><img src="wordmark.png" alt="Washermann" /><span class="tag">Pricing Playground</span></div>
+  <h1>✍️ Work It Out <span class="mint">Yourself</span></h1>
+  <p>Type in how the economy changed. Every calculation appears below, written out step by step — so you can re-do the whole thing with a pen, paper and a phone calculator. This is how you audit V.</p>
+</header>
+<nav>
+  <a href="index.html">🏠 Start here</a>
+  <a href="learn.html">📖 Learn the idea</a>
+  <a href="calculator.html" class="active">✍️ Work it out yourself</a>
+  <a href="simulator.html">📊 Simulator</a>
+</nav>
+
+<div class="wrap">
+
+  <div class="tutor">
+    <b>How to use this page:</b> fill in the boxes below (or press <b>Show me an example</b>), then scroll down and
+    follow the five steps. Each step shows the exact numbers and, in the orange boxes, the exact buttons to press on a
+    phone calculator. If your paper answer matches the green box at each step, you have independently verified V. 📱
+    <i>Tip: for the “xʸ” button, turn an iPhone sideways in the Calculator app, or use “scientific mode” on Android.</i>
+  </div>
+
+  <!-- ============ INPUTS ============ -->
+  <div class="card">
+    <h2>A · What changed in the real world?</h2>
+    <p style="color:var(--grey);font-size:14px">Enter how much each item has changed <b>since day one</b> (the launch baseline).
+    Positive = more expensive, negative = cheaper. Example: dollar went from ₦1,500 to ₦1,800 → that's +20.</p>
+    <div id="factorInputs"></div>
+    <details class="why"><summary>I know the old and new prices, not the % — help me</summary>
+      <div>Easy: <b>new price ÷ old price</b>, then subtract 1, then × 100.<br>
+      Example: 1,800 ÷ 1,500 = 1.20 → 1.20 − 1 = 0.20 → <b>+20%</b>. Type 20 in the box.</div>
+    </details>
+  </div>
+
+  <div class="card">
+    <h2>B · Where the dial currently sits</h2>
+    <label class="row"><span class="l">Last month's “calm number”
+      <small>On the very first month this is exactly 1.0. After that, use the calm number from last month's record.</small></span>
+      <input type="number" id="prevSmoothed" value="1.0" step="0.01"></label>
+    <label class="row"><span class="l">Current published V (₦ per WashPoint)
+      <small>On the very first month this is the starting value, ₦0.10.</small></span>
+      <input type="number" id="prevV" value="0.10" step="0.005"></label>
+    <details class="why"><summary>Advanced settings (shares, memory, rails, fees) — most people can skip this</summary>
+      <div>
+        <div id="weightInputs"></div>
+        <div class="note">Shares add up to: <span id="wsum"></span> (must be exactly 1.00)
+          <button class="btn-ghost" style="padding:4px 10px;font-size:12px" onclick="normalizeWeights()">Fix to 1.00</button></div>
+        <label class="row"><span class="l">Starting V on day one (₦)</span><input type="number" id="vbase" value="0.10" step="0.01"></label>
+        <label class="row"><span class="l">Freshness of new data (α) <small>0.2 = “20% new, 80% memory”</small></span><input type="number" id="alpha" value="0.2" step="0.05" min="0.01" max="1"></label>
+        <label class="row"><span class="l">Monthly speed limit (±%)</span><input type="number" id="cap" value="5" step="0.5"></label>
+        <label class="row"><span class="l">Ignore changes smaller than (%)</span><input type="number" id="dead" value="1" step="0.25"></label>
+        <label class="row"><span class="l">Round V to nearest (₦)</span><input type="number" id="grid" value="0.005" step="0.001"></label>
+        <label class="row"><span class="l">Top-up fee (%)</span><input type="number" id="buy" value="3" step="0.5"></label>
+        <label class="row"><span class="l">Payout fee (%)</span><input type="number" id="pay" value="3" step="0.5"></label>
+      </div>
+    </details>
+    <div class="btnrow">
+      <button class="btn-primary" onclick="presetExample()">✨ Show me an example</button>
+      <button class="btn-ghost" onclick="presetFirstMonth()">Reset to first month</button>
+      <button class="btn-ghost" onclick="presetDoc()">Load the policy document's worked example</button>
+    </div>
+  </div>
+
+  <!-- ============ STEPS (rendered) ============ -->
+  <div id="steps"></div>
+
+</div>
+<footer><img src="wordmark.png" alt="Washermann" />WashPoints Pricing Playground · internal &amp; confidential</footer>
+
+<script src="core.js"></script>
+<script>
+const FACTORS = [
+  { key:'vendor',      name:'What laundry vendors charge', hint:'Our own records: the typical (median) price of a completed order.', color:'var(--vendor)',      w:0.45, chg:18 },
+  { key:'fx',          name:'The dollar rate (USD/NGN)',   hint:'Blend of the official CBN rate and the street rate.',               color:'var(--fx)',          w:0.25, chg:25 },
+  { key:'diesel',      name:'Diesel price',                hint:'From the NBS monthly fuel price report.',                            color:'var(--diesel)',      w:0.15, chg:10 },
+  { key:'inflation',   name:'General inflation (CPI)',     hint:'From the NBS monthly inflation report.',                             color:'var(--inflation)',   w:0.10, chg:15 },
+  { key:'electricity', name:'Electricity tariff',          hint:'From NERC tariff orders. Changes rarely.',                           color:'var(--electricity)', w:0.05, chg:0 },
+];
+
+function buildInputs(){
+  document.getElementById('factorInputs').innerHTML = FACTORS.map(f=>`
+    <label class="row"><span class="l"><span class="dot" style="background:${f.color}"></span><b>${f.name}</b>
+      <small>${f.hint}</small></span>
+      <span style="white-space:nowrap"><input type="number" id="chg_${f.key}" value="${f.chg}" step="1" oninput="render()"> %</span>
+    </label>`).join('');
+  document.getElementById('weightInputs').innerHTML = FACTORS.map(f=>`
+    <label class="row"><span class="l">Share for: ${f.name}</span>
+      <input type="number" id="w_${f.key}" value="${f.w}" step="0.05" oninput="updateSum();render()"></label>`).join('');
+  updateSum();
+}
+function updateSum(){
+  let s=0; FACTORS.forEach(f=>s+=(+document.getElementById('w_'+f.key).value)||0);
+  const el=document.getElementById('wsum');
+  el.textContent=s.toFixed(2);
+  el.className=Math.abs(s-1)<0.001?'sum-ok':'sum-bad';
+}
+function normalizeWeights(){
+  let s=0; FACTORS.forEach(f=>s+=(+document.getElementById('w_'+f.key).value)||0);
+  if(s<=0)return;
+  FACTORS.forEach(f=>{const el=document.getElementById('w_'+f.key);el.value=(((+el.value)||0)/s).toFixed(3);});
+  updateSum(); render();
+}
+function setVals(map){ for(const id in map) document.getElementById(id).value=map[id]; updateSum(); render(); window.scrollTo({top:document.getElementById('steps').offsetTop-120,behavior:'smooth'}); }
+
+function presetExample(){ setVals({chg_vendor:18,chg_fx:25,chg_diesel:10,chg_inflation:15,chg_electricity:0,
+  w_vendor:0.45,w_fx:0.25,w_diesel:0.15,w_inflation:0.10,w_electricity:0.05,
+  prevSmoothed:1.0,prevV:0.10,vbase:0.10,alpha:0.2,cap:5,dead:1,grid:0.005,buy:3,pay:3}); }
+function presetFirstMonth(){ setVals({chg_vendor:0,chg_fx:0,chg_diesel:0,chg_inflation:0,chg_electricity:0,
+  w_vendor:0.45,w_fx:0.25,w_diesel:0.15,w_inflation:0.10,w_electricity:0.05,
+  prevSmoothed:1.0,prevV:0.10,vbase:0.10,alpha:0.2,cap:5,dead:1,grid:0.005,buy:3,pay:3}); }
+function presetDoc(){ setVals({chg_vendor:18,chg_fx:25,chg_diesel:10,chg_inflation:0,chg_electricity:0,
+  w_vendor:0.40,w_fx:0.40,w_diesel:0.20,w_inflation:0,w_electricity:0,
+  prevSmoothed:1.12,prevV:0.112,vbase:0.10,alpha:0.25,cap:5,dead:1,grid:0.005,buy:3,pay:3}); }
+
+const f2=n=>n.toFixed(2), f4=n=>n.toFixed(4);
+const naira=n=>'₦'+n.toFixed(4).replace(/0+$/,'').replace(/\.$/,'');
+
+function render(){
+  // guard: zero-weight factors with ln(0) impossible — factors are 1+chg, fine unless chg <= -100
+  const params={vBase:+vbase.value, alpha:+alpha.value, cap:(+cap.value)/100, deadband:(+dead.value)/100,
+                grid:+grid.value, buySpread:(+buy.value)/100, payoutSpread:(+pay.value)/100};
+  const prev={V:+prevV.value, smoothed:+prevSmoothed.value};
+  const factors={}, weights={};
+  const active=[];
+  FACTORS.forEach(f=>{
+    const chg=(+document.getElementById('chg_'+f.key).value)||0;
+    const w=(+document.getElementById('w_'+f.key).value)||0;
+    if(chg<=-100) return; // ignore impossible input
+    factors[f.key]=1+chg/100; weights[f.key]=w;
+    if(w>0) active.push({...f,chg,w,factor:1+chg/100});
+  });
+  let wsumv=0; active.forEach(a=>wsumv+=a.w);
+  const r=Core.stepDetailed(factors,weights,params,prev);
+
+  const parts=r.parts.filter(p=>p.weight>0);
+  const meta=k=>FACTORS.find(f=>f.key===k);
+
+  // ---------- STEP 1 ----------
+  let s1rows=active.map(a=>
+    `<tr><td><span class="dot" style="background:${a.color}"></span>${a.name}</td>
+     <td>${a.chg>=0?'+':''}${a.chg}%</td>
+     <td>1 ${a.chg>=0?'+':'−'} ${Math.abs(a.chg)}÷100</td>
+     <td><b>${f4(a.factor)}</b></td></tr>`).join('');
+  const step1=`
+  <div class="step"><div class="head"><div class="num">1</div><h2>Turn each change into a “factor”</h2></div>
+  <div class="body">
+    <p>A factor answers: “how many times more expensive than day one?” Just take the % change, divide by 100, and add 1.</p>
+    <table class="plain-tbl"><tr><th style="text-align:left">Item</th><th>Change</th><th>Working</th><th>Factor</th></tr>${s1rows}</table>
+    <div class="keys">📱 <b>On paper:</b> for each row, take the percentage, divide by 100, add 1. E.g. +25% → 25 ÷ 100 = 0.25 → 1 + 0.25 = <b>1.25</b>. Down 5% would be 1 − 0.05 = <b>0.95</b>.</div>
+    <details class="why"><summary>Why do this?</summary><div>It puts the dollar (thousands of Naira), diesel (hundreds) and everything else on one identical scale — “times day one” — so they can be blended fairly in step 2.</div></details>
+  </div></div>`;
+
+  // ---------- STEP 2 ----------
+  let s2rows=parts.map(p=>{const m=meta(p.key);
+    return `<tr><td><span class="dot" style="background:${m.color}"></span>${m.name}</td>
+    <td>${f4(p.factor)}</td><td>${p.weight}</td>
+    <td>${f4(p.factor)} xʸ ${p.weight}</td><td><b>${f4(p.pow)}</b></td></tr>`;}).join('');
+  const mult=parts.map(p=>f4(p.pow)).join(' × ');
+  const step2=`
+  <div class="step"><div class="head"><div class="num">2</div><h2>Blend into one number — the Cost Index</h2></div>
+  <div class="body">
+    <p>Each factor is raised to the power of its share (its weight), then everything is multiplied together.
+    The shares used here add up to <b>${wsumv.toFixed(2)}</b>${Math.abs(wsumv-1)<0.001?' ✓':' ⚠️ <span style="color:var(--red)">they must add to 1.00 — open Advanced settings and press “Fix to 1.00”</span>'}.</p>
+    <table class="plain-tbl"><tr><th style="text-align:left">Item</th><th>Factor</th><th>Share</th><th>Press on calculator</th><th>Result</th></tr>${s2rows}</table>
+    <div class="math">Multiply all the results together:
+${mult}
+= <b>${f4(r.product)}</b></div>
+    <div class="result-line">Cost Index = ${f4(r.costIndex)} → doing laundry is about ${((r.costIndex-1)*100).toFixed(1)}% ${r.costIndex>=1?'more':'less'} expensive than day one</div>
+    <div class="keys">📱 <b>On a phone calculator (scientific mode):</b> for each row, type the factor, press the <b>xʸ</b> button, type the share, press <b>=</b>. Write each answer down. Then multiply all your answers together. iPhone: turn the Calculator app sideways to find xʸ.</div>
+    <details class="why"><summary>Why powers instead of a plain average?</summary><div>Because the dollar, diesel and vendor prices usually rise <i>together</i> — they're largely the same inflation. This blend (a “weighted geometric mean”) guarantees that if everything rises 20%, the Cost Index rises exactly 20% — never double-counted.</div></details>
+  </div></div>`;
+
+  // ---------- STEP 3 ----------
+  const aPct=Math.round(params.alpha*100), bPct=100-aPct;
+  const step3=`
+  <div class="step"><div class="head"><div class="num">3</div><h2>Calm it down — the 90-day memory</h2></div>
+  <div class="body">
+    <p>We don't let one month's reading hit prices directly. The fresh Cost Index is blended with last month's
+    “calm number”: <b>${aPct}% new, ${bPct}% memory</b>.</p>
+    <div class="math">Calm number = ${params.alpha} × ${f4(r.costIndex)}  +  ${(1-params.alpha).toFixed(2)} × ${f4(prev.smoothed)}
+            = ${f4(params.alpha*r.costIndex)}  +  ${f4((1-params.alpha)*prev.smoothed)}
+            = <b>${f4(r.smoothed)}</b></div>
+    <div class="result-line">New calm number = ${f4(r.smoothed)}</div>
+    <div class="keys">📱 <b>On paper:</b> ${params.alpha} × ${f4(r.costIndex)} = ${f4(params.alpha*r.costIndex)}. Then ${(1-params.alpha).toFixed(2)} × ${f4(prev.smoothed)} = ${f4((1-params.alpha)*prev.smoothed)}. Add them: <b>${f4(r.smoothed)}</b>. (Write this down — it's next month's “memory”.)</div>
+    <details class="why"><summary>Why bother?</summary><div>So one wild week in the markets can't whiplash prices. Any single month's influence fades away over roughly three months — customers experience a calm, steady rate.</div></details>
+  </div></div>`;
+
+  // ---------- STEP 4 ----------
+  const railNote = r.capApplied
+    ? `<span class="pill cap">speed limit applied</span> The suggestion was outside the allowed band, so V moves only to the edge of the band. The rest waits for future months.`
+    : r.deadbandHeld
+      ? `<span class="pill dead">too small — held</span> The change is under ${(+dead.value)}%, so V stays exactly where it is this month.`
+      : `<span class="pill ok">within the rails</span> The suggestion passes both rails unchanged.`;
+  const step4=`
+  <div class="step"><div class="head"><div class="num">4</div><h2>Apply the safety rails</h2></div>
+  <div class="body">
+    <p>First, the suggested new V (before rails):</p>
+    <div class="math">Suggested V = starting V × calm number = ${naira(params.vBase)} × ${f4(r.smoothed)} = <b>${naira(r.target)}</b></div>
+    <p><b>🚧 Rail 1 — speed limit (±${+cap.value}% per month).</b> Current V is ${naira(prev.V)}, so this month V must stay between:</p>
+    <div class="math">Lowest allowed  = ${naira(prev.V)} × ${(1-params.cap).toFixed(2)} = ${naira(r.lo)}
+Highest allowed = ${naira(prev.V)} × ${(1+params.cap).toFixed(2)} = ${naira(r.hi)}</div>
+    <p><b>🤚 Rail 2 — ignore tiny wobbles (under ${+dead.value}%).</b> The proposed move is ${ (r.movePct*100).toFixed(2) }% — ${railNote}</p>
+    <p><b>🪙 Rail 3 — round neatly</b> to the nearest ${naira(params.grid)}:</p>
+    <div class="result-line" style="font-size:20px">✅ New published V = ${naira(r.V)} per WashPoint</div>
+    <div class="keys">📱 <b>On paper:</b> multiply ${naira(params.vBase)} × ${f4(r.smoothed)}. Check it sits between ${naira(r.lo)} and ${naira(r.hi)} (if not, use the nearer edge). If it's within ${+dead.value}% of ${naira(prev.V)}, keep ${naira(prev.V)}. Finally round to the nearest ${naira(params.grid)}.</div>
+  </div></div>`;
+
+  // ---------- STEP 5 ----------
+  const topup=Core.topupRate(r.V,params), user=Core.userPay100(r.V,params), vend=Core.vendorPay100(r.V,params);
+  const step5=`
+  <div class="step"><div class="head"><div class="num">5</div><h2>What this V means for real people</h2></div>
+  <div class="body">
+    <table class="plain-tbl">
+      <tr><th style="text-align:left">Situation</th><th style="text-align:left">Working</th><th>Result</th></tr>
+      <tr><td>💳 A customer tops up ₦1,000</td><td style="text-align:left">1,000 ÷ (${naira(r.V)} × ${(1+params.buySpread).toFixed(2)})</td><td><b>${Math.floor(1000/(r.V*(1+params.buySpread))).toLocaleString()} WP</b></td></tr>
+      <tr><td>👕 A 100-WP wash costs the customer</td><td style="text-align:left">100 × ${naira(r.V)} × ${(1+params.buySpread).toFixed(2)}</td><td><b>₦${user.toFixed(2)}</b></td></tr>
+      <tr><td>🧺 The vendor receives for that wash</td><td style="text-align:left">100 × ${naira(r.V)} × ${(1-params.payoutSpread).toFixed(2)}</td><td><b>₦${vend.toFixed(2)}</b></td></tr>
+      <tr><td>🏦 Platform keeps (the two small fees)</td><td style="text-align:left">₦${user.toFixed(2)} − ₦${vend.toFixed(2)}</td><td><b>₦${(user-vend).toFixed(2)}</b></td></tr>
+    </table>
+    <p style="margin-top:12px">Notice what did <b>not</b> change: the wash is still <b>100 WashPoints</b>. The points
+    held their laundry value; only the Naira around them adjusted.</p>
+    <div class="tip"><b>To audit a real month:</b> get that month's official record (the “rate epoch”), copy its input
+    numbers into this page, and follow the five steps on paper. If your final V doesn't match the record's V — that's
+    exactly the kind of mismatch the system is built to flag. 🎉 You've just done what the auditor does.</div>
+  </div></div>`;
+
+  document.getElementById('steps').innerHTML=step1+step2+step3+step4+step5;
+}
+
+// expose inputs as variables
+const ids=['prevSmoothed','prevV','vbase','alpha','cap','dead','grid','buy','pay'];
+ids.forEach(id=>window[id]=document.getElementById(id));
+buildInputs();
+ids.forEach(id=>document.getElementById(id).addEventListener('input',render));
+render();
+</script>
+</body>
+</html>

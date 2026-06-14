@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Washermann · Pricing Simulator</title>
+<link rel="icon" type="image/png" href="mark.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<header>
+  <div class="brand"><img src="wordmark.png" alt="Washermann" /><span class="tag">Pricing Playground</span></div>
+  <h1>📊 Pricing <span class="mint">Simulator</span></h1>
+  <p>Run whole years in seconds. Watch how V responds to inflation, FX shocks and devaluations — and how the smoothing and safety rails keep it calm.</p>
+</header>
+<nav>
+  <a href="index.html">🏠 Start here</a>
+  <a href="learn.html">📖 Learn the idea</a>
+  <a href="calculator.html">✍️ Work it out yourself</a>
+  <a href="simulator.html" class="active">📊 Simulator</a>
+</nav>
+
+<div class="wrap-wide">
+
+<div class="tutor" style="margin-top:0">
+  <b>New here?</b> This page is the “fast-forward” version of the maths you can do by hand on the
+  <a href="calculator.html">Work it out yourself</a> page — it just repeats those same five steps month after month.
+  Pick a story from the <b>Scenario</b> list, press <b>▶ Run simulation</b>, and read the charts. The <b>navy line</b>
+  is our published rate V; the <b>red dashed line</b> is what V would do with no protection — the gap between them is
+  the whole point of this system.
+</div>
+
+<div class="grid2">
+
+  <!-- ============ LEFT: CONTROLS ============ -->
+  <div>
+    <div class="card simcard">
+      <h2>Scenario</h2>
+      <select id="scenario" onchange="loadScenario()">
+        <option value="custom">— Custom —</option>
+        <option value="stable">Stable economy</option>
+        <option value="inflation" selected>Gradual inflation</option>
+        <option value="fxshock">FX shock (one-off)</option>
+        <option value="diesel">Diesel spike</option>
+        <option value="devaluation">Naira devaluation replay (2023–24-ish)</option>
+        <option value="deflation">Mild deflation</option>
+      </select>
+      <label class="row"><span class="l">Horizon (months)</span><input type="number" id="months" value="24" min="3" max="120"></label>
+      <div class="note">Each factor starts at 1.0 and compounds by its monthly drift, plus an optional one-off shock in a chosen month.</div>
+
+      <h3 style="font-size:12px;text-transform:uppercase;color:var(--blue)">Factors — weight · monthly drift · shock</h3>
+      <table class="factor-tbl">
+        <thead><tr><th style="text-align:left">Factor</th><th>Weight</th><th>Drift %</th><th>Shock@m</th><th>Shock %</th></tr></thead>
+        <tbody id="factorBody"></tbody>
+      </table>
+      <div class="note">Weights sum: <span id="wsum"></span> &nbsp;<button class="btn-ghost" style="padding:3px 8px;font-size:11px" onclick="normalizeWeights()">Normalise to 1.0</button></div>
+    </div>
+
+    <div class="card simcard">
+      <h2>Engine parameters</h2>
+      <label class="row"><span class="l">V_base (₦ per WP)</span><input type="number" id="vbase" value="0.10" step="0.01"></label>
+      <label class="row"><span class="l">α — freshness of new data</span><input type="number" id="alpha" value="0.2" step="0.05" min="0.01" max="1"></label>
+      <label class="row"><span class="l">Monthly speed limit ±%</span><input type="number" id="cap" value="5" step="0.5"></label>
+      <label class="row"><span class="l">Ignore wobbles under %</span><input type="number" id="dead" value="1" step="0.25"></label>
+      <label class="row"><span class="l">Round to nearest (₦)</span><input type="number" id="grid" value="0.005" step="0.001"></label>
+      <label class="row"><span class="l">Top-up fee %</span><input type="number" id="buy" value="3" step="0.5"></label>
+      <label class="row"><span class="l">Payout fee %</span><input type="number" id="pay" value="3" step="0.5"></label>
+      <label class="row"><span class="l">Outstanding WP (liability)</span><input type="number" id="outstanding" value="10000000" step="1000000"></label>
+      <h3 style="font-size:12px;text-transform:uppercase;color:var(--blue)">Calibration overlays</h3>
+      <label class="row"><span class="l">Compare a 2nd α</span><input type="number" id="alpha2" value="0.5" step="0.05" min="0.01" max="1"></label>
+      <label class="row"><span class="l">Show unprotected V (no smoothing/cap)</span><input type="checkbox" id="shownaive" checked style="width:auto"></label>
+      <div class="btnrow">
+        <button class="btn-primary" onclick="run()">▶ Run simulation</button>
+        <button class="btn-ghost" onclick="resetAll()">Reset</button>
+      </div>
+      <div class="btnrow">
+        <button class="btn-ghost" onclick="exportCSV()">⬇ Epochs CSV</button>
+        <button class="btn-ghost" onclick="exportConfig()">⬇ Config JSON</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ RIGHT: OUTPUTS ============ -->
+  <div>
+    <div class="card simcard">
+      <h2>Headline</h2>
+      <div class="kpis" id="kpis"></div>
+    </div>
+
+    <div class="card simcard">
+      <h2>Index & published rate</h2>
+      <div class="legend">
+        <i><span class="dot" style="background:#9aa7b4"></span>Raw Cost Index</i>
+        <i><span class="dot" style="background:var(--blue)"></span>Calm number (α)</i>
+        <i><span class="dot" style="background:var(--navy)"></span>Published V (indexed)</i>
+        <i><span class="dot" style="background:#76c08a"></span>Calm @ α₂</i>
+        <i><span class="dot" style="background:var(--red)"></span>Unprotected V</i>
+      </div>
+      <canvas id="chartIndex" height="300"></canvas>
+      <div class="note">Everything is shown as a multiple of day one (1.0×). The gap between the red/grey lines and the navy line is the smoothing + speed limit doing their job.</div>
+    </div>
+
+    <div class="card simcard">
+      <h2>Business view (per 100-WP wash)</h2>
+      <div class="legend">
+        <i><span class="dot" style="background:var(--blue)"></span>User pays (₦)</i>
+        <i><span class="dot" style="background:var(--green)"></span>Vendor receives (₦)</i>
+        <i><span class="dot" style="background:var(--amber)"></span>Platform margin (₦)</i>
+      </div>
+      <canvas id="chartBiz" height="260"></canvas>
+    </div>
+
+    <div class="card simcard">
+      <h2>Factor trajectories</h2>
+      <div class="legend" id="factorLegend"></div>
+      <canvas id="chartFactors" height="240"></canvas>
+    </div>
+
+    <div class="card simcard">
+      <h2>Audit log — rate epochs</h2>
+      <div class="scroll">
+        <table id="epochTbl">
+          <thead><tr id="epochHead"></tr></thead>
+          <tbody id="epochBody"></tbody>
+        </table>
+      </div>
+      <details class="why">
+        <summary>Verification demo — recompute V from stored inputs</summary>
+        <div>
+        <label class="row" style="margin-top:8px"><span class="l">Check month</span><input type="number" id="vmonth" value="6" min="1"></label>
+        <label class="row"><span class="l">Simulate a tampered record</span><input type="checkbox" id="tamper" style="width:auto"></label>
+        <button class="btn-ghost" onclick="verify()">Verify epoch</button>
+        <div class="verify-out" id="verifyOut">Run a simulation, then verify.</div>
+        </div>
+      </details>
+    </div>
+  </div>
+</div>
+</div>
+<footer><img src="wordmark.png" alt="Washermann" />WashPoints Pricing Playground · internal &amp; confidential</footer>
+
+<script src="core.js"></script>
+<script>
+/* ---------- Factor configuration ---------- */
+const FACTORS = [
+  { key:'vendor',      name:'Realised vendor cost', color:'var(--vendor)',      w:0.45, drift:1.5, sm:0, sp:0 },
+  { key:'fx',          name:'USD/NGN (blended)',    color:'var(--fx)',          w:0.25, drift:1.2, sm:0, sp:0 },
+  { key:'diesel',      name:'Diesel (AGO)',         color:'var(--diesel)',      w:0.15, drift:1.0, sm:0, sp:0 },
+  { key:'inflation',   name:'Inflation / CPI',      color:'var(--inflation)',   w:0.10, drift:2.0, sm:0, sp:0 },
+  { key:'electricity', name:'Electricity tariff',   color:'var(--electricity)', w:0.05, drift:0.3, sm:0, sp:0 },
+];
+
+const SCENARIOS = {
+  stable:      { vendor:[0.2,0,0], fx:[0.2,0,0], diesel:[0.1,0,0], inflation:[0.4,0,0], electricity:[0.1,0,0] },
+  inflation:   { vendor:[1.5,0,0], fx:[1.2,0,0], diesel:[1.0,0,0], inflation:[2.0,0,0], electricity:[0.3,0,0] },
+  fxshock:     { vendor:[0.5,0,0], fx:[0.4,6,35], diesel:[0.6,6,12], inflation:[0.8,0,0], electricity:[0.1,0,0] },
+  diesel:      { vendor:[0.6,0,0], fx:[0.4,0,0], diesel:[0.8,4,25], inflation:[0.6,0,0], electricity:[0.2,0,0] },
+  devaluation: { vendor:[3.0,0,0], fx:[6.0,0,0], diesel:[4.0,3,20], inflation:[2.5,0,0], electricity:[1.0,0,0] },
+  deflation:   { vendor:[-0.6,0,0], fx:[-0.8,0,0], diesel:[-0.5,0,0], inflation:[-0.3,0,0], electricity:[0,0,0] },
+};
+
+let SIM = null;
+
+function buildFactorRows(){
+  const b = document.getElementById('factorBody');
+  b.innerHTML = '';
+  FACTORS.forEach(f=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML = `<td style="text-align:left"><span class="dot" style="background:${f.color}"></span>${f.name}</td>
+      <td><input type="number" step="0.05" id="w_${f.key}" value="${f.w}" oninput="updateSum()"></td>
+      <td><input type="number" step="0.1" id="d_${f.key}" value="${f.drift}"></td>
+      <td><input type="number" step="1" id="sm_${f.key}" value="${f.sm}"></td>
+      <td><input type="number" step="1" id="sp_${f.key}" value="${f.sp}"></td>`;
+    b.appendChild(tr);
+  });
+  document.getElementById('factorLegend').innerHTML =
+    FACTORS.map(f=>`<i><span class="dot" style="background:${f.color}"></span>${f.name}</i>`).join('');
+  updateSum();
+}
+function updateSum(){
+  let s=0; FACTORS.forEach(f=>s+=parseFloat(document.getElementById('w_'+f.key).value)||0);
+  const el=document.getElementById('wsum');
+  el.textContent = s.toFixed(2);
+  el.className = Math.abs(s-1)<0.001 ? 'sum-ok' : 'sum-bad';
+}
+function normalizeWeights(){
+  let s=0; FACTORS.forEach(f=>s+=parseFloat(document.getElementById('w_'+f.key).value)||0);
+  if(s<=0) return;
+  FACTORS.forEach(f=>{ const el=document.getElementById('w_'+f.key); el.value=((parseFloat(el.value)||0)/s).toFixed(3); });
+  updateSum();
+}
+function loadScenario(){
+  const s=document.getElementById('scenario').value;
+  if(s==='custom'||!SCENARIOS[s]) return;
+  FACTORS.forEach(f=>{
+    const [drift,sm,sp]=SCENARIOS[s][f.key];
+    document.getElementById('d_'+f.key).value=drift;
+    document.getElementById('sm_'+f.key).value=sm;
+    document.getElementById('sp_'+f.key).value=sp;
+  });
+}
+function resetAll(){ document.getElementById('scenario').value='inflation'; buildFactorRows(); loadScenario(); run(); }
+
+function readParams(){
+  return {
+    vBase:+document.getElementById('vbase').value,
+    alpha:+document.getElementById('alpha').value,
+    cap:(+document.getElementById('cap').value)/100,
+    deadband:(+document.getElementById('dead').value)/100,
+    grid:+document.getElementById('grid').value,
+    buySpread:(+document.getElementById('buy').value)/100,
+    payoutSpread:(+document.getElementById('pay').value)/100,
+  };
+}
+function readWeights(){ const w={}; FACTORS.forEach(f=>w[f.key]=+document.getElementById('w_'+f.key).value); return w; }
+function readFactorPlan(){
+  return FACTORS.map(f=>({key:f.key,
+    drift:(+document.getElementById('d_'+f.key).value)/100,
+    sm:+document.getElementById('sm_'+f.key).value,
+    sp:(+document.getElementById('sp_'+f.key).value)/100}));
+}
+
+function run(){
+  const N=Math.max(3,Math.min(120,+document.getElementById('months').value));
+  const params=readParams(), weights=readWeights(), plan=readFactorPlan();
+  const alpha2=+document.getElementById('alpha2').value;
+  const outstanding=+document.getElementById('outstanding').value;
+
+  const factorPath = {}; FACTORS.forEach(f=>factorPath[f.key]=[1]);
+  for(let m=1;m<=N;m++){
+    plan.forEach(p=>{
+      let v=factorPath[p.key][m-1]*(1+p.drift);
+      if(p.sm===m) v*=(1+p.sp);
+      factorPath[p.key].push(v);
+    });
+  }
+
+  let prev={V:params.vBase,smoothed:1};
+  let prev2={V:params.vBase,smoothed:1};
+  const rows=[];
+  const series={ci:[1],sm:[1],V:[1],naive:[1],sm2:[1]};
+  series.bizUser=[Core.userPay100(params.vBase,params)];
+  series.bizVendor=[Core.vendorPay100(params.vBase,params)];
+  series.bizMargin=[Core.userPay100(params.vBase,params)-Core.vendorPay100(params.vBase,params)];
+
+  for(let m=1;m<=N;m++){
+    const factors={}; FACTORS.forEach(f=>factors[f.key]=factorPath[f.key][m]);
+    const r=Core.step(factors,weights,params,prev);
+    const r2=Core.step(factors,weights,{...params,alpha:alpha2},prev2);
+    const naiveV=params.vBase*r.costIndex;
+    prev={V:r.V,smoothed:r.smoothed}; prev2={V:r2.V,smoothed:r2.smoothed};
+
+    series.ci.push(r.costIndex);
+    series.sm.push(r.smoothed);
+    series.V.push(r.V/params.vBase);
+    series.sm2.push(r2.smoothed);
+    series.naive.push(naiveV/params.vBase);
+    series.bizUser.push(Core.userPay100(r.V,params));
+    series.bizVendor.push(Core.vendorPay100(r.V,params));
+    series.bizMargin.push(Core.userPay100(r.V,params)-Core.vendorPay100(r.V,params));
+
+    rows.push({m,factors,...r,
+      topup:Core.topupRate(r.V,params),
+      userPay:Core.userPay100(r.V,params),
+      vendorPay:Core.vendorPay100(r.V,params),
+      liability:outstanding*r.V});
+  }
+  SIM={N,params,weights,rows,series,outstanding};
+  renderKPIs(); renderEpochs(); drawAll();
+}
+
+function renderKPIs(){
+  const {rows,params}=SIM;
+  const last=rows[rows.length-1];
+  let maxMove=0,capCount=0;
+  let pV=params.vBase;
+  rows.forEach(r=>{ maxMove=Math.max(maxMove,Math.abs(r.V-pV)/pV); if(r.capApplied)capCount++; pV=r.V; });
+  const totalDrift=(last.costIndex-1)*100;
+  const k=[
+    ['Final V','₦'+last.V.toFixed(4)+'/WP'],
+    ['Final top-up','1 ₦ = '+last.topup.toFixed(2)+' WP'],
+    ['Economy moved',(totalDrift>=0?'+':'')+totalDrift.toFixed(1)+'%'],
+    ['Published V moved',((last.V/params.vBase-1)*100).toFixed(1)+'%'],
+    ['Max monthly V move',(maxMove*100).toFixed(2)+'%'],
+    ['Months cap hit',capCount+' / '+rows.length],
+    ['100-WP wash now','₦'+last.userPay.toFixed(2)],
+    ['Liability now','₦'+Math.round(last.liability).toLocaleString()],
+  ];
+  document.getElementById('kpis').innerHTML=k.map(x=>`<div class="kpi"><div class="v">${x[1]}</div><div class="k">${x[0]}</div></div>`).join('');
+}
+
+function renderEpochs(){
+  const {rows}=SIM;
+  document.getElementById('epochHead').innerHTML =
+    ['m','CostIdx','Calm','V (₦)','₦=WP','User ₦','Vendor ₦','Flag']
+    .map(h=>`<th>${h}</th>`).join('');
+  document.getElementById('epochBody').innerHTML = rows.map(r=>{
+    let flag = r.capApplied?'<span class="pill cap">cap</span>':(r.deadbandHeld?'<span class="pill dead">held</span>':'<span class="pill ok">ok</span>');
+    return `<tr><td>${r.m}</td><td>${r.costIndex.toFixed(4)}</td><td>${r.smoothed.toFixed(4)}</td>
+      <td>${r.V.toFixed(4)}</td><td>${r.topup.toFixed(2)}</td><td>${r.userPay.toFixed(2)}</td>
+      <td>${r.vendorPay.toFixed(2)}</td><td>${flag}</td></tr>`;
+  }).join('');
+}
+
+function verify(){
+  if(!SIM){document.getElementById('verifyOut').textContent='Run a simulation first.';return;}
+  const m=Math.max(1,Math.min(SIM.N,+document.getElementById('vmonth').value));
+  const r=SIM.rows[m-1];
+  const prev = m===1?{V:SIM.params.vBase,smoothed:1}:{V:SIM.rows[m-2].V,smoothed:SIM.rows[m-2].smoothed};
+  const re=Core.step(r.factors,SIM.weights,SIM.params,prev);
+  let storedV=r.V;
+  if(document.getElementById('tamper').checked) storedV=r.V+0.0123;
+  const match=Math.abs(re.V-storedV)<1e-9;
+  document.getElementById('verifyOut').innerHTML =
+    `Month ${m}: recomputed V = <b>₦${re.V.toFixed(4)}</b>, stored V = <b>₦${storedV.toFixed(4)}</b> → `+
+    (match?'<span class="pill ok">MATCH ✓ epoch is authentic</span>'
+          :'<span class="pill cap">MISMATCH ✗ transaction flagged</span>');
+}
+
+function exportCSV(){
+  if(!SIM)return;
+  const cols=['m','costIndex','smoothed','target','V','capApplied','deadbandHeld','topup','userPay','vendorPay','liability'];
+  let csv=cols.join(',')+'\n';
+  SIM.rows.forEach(r=>{csv+=cols.map(c=>r[c]).join(',')+'\n';});
+  download('washermann-epochs.csv',csv);
+}
+function exportConfig(){
+  download('washermann-pricing-config.json',JSON.stringify({
+    params:readParams(),weights:readWeights(),factorPlan:readFactorPlan(),
+    months:+document.getElementById('months').value,scenario:document.getElementById('scenario').value
+  },null,2));
+}
+function download(name,content){
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([content],{type:'text/plain'}));
+  a.download=name; a.click();
+}
+
+/* ---------- Tiny dependency-free canvas line chart ---------- */
+function drawChart(id, lines, opts={}){
+  const c=document.getElementById(id), dpr=window.devicePixelRatio||1;
+  const W=c.clientWidth, H=opts.h||c.height;
+  c.width=W*dpr; c.height=H*dpr; const x=c.getContext('2d'); x.scale(dpr,dpr);
+  x.clearRect(0,0,W,H);
+  const padL=opts.padL||52,padR=14,padT=10,padB=24;
+  const plotW=W-padL-padR, plotH=H-padT-padB;
+  let yMin=Infinity,yMax=-Infinity;
+  lines.forEach(l=>l.data.forEach(v=>{if(v<yMin)yMin=v;if(v>yMax)yMax=v;}));
+  if(opts.baseline!==undefined){yMin=Math.min(yMin,opts.baseline);yMax=Math.max(yMax,opts.baseline);}
+  if(yMin===yMax){yMin-=1;yMax+=1;}
+  const pad=(yMax-yMin)*0.08; yMin-=pad; yMax+=pad;
+  const n=lines[0].data.length-1;
+  const X=i=>padL+(plotW*i/Math.max(1,n));
+  const Y=v=>padT+plotH*(1-(v-yMin)/(yMax-yMin));
+  x.strokeStyle='#eef2f6'; x.fillStyle='#8a98a6'; x.font='10px sans-serif'; x.lineWidth=1;
+  for(let g=0;g<=4;g++){
+    const v=yMin+(yMax-yMin)*g/4, yy=Y(v);
+    x.beginPath();x.moveTo(padL,yy);x.lineTo(W-padR,yy);x.stroke();
+    x.fillText(opts.fmt?opts.fmt(v):v.toFixed(2),6,yy+3);
+  }
+  const step=Math.ceil(n/8);
+  for(let i=0;i<=n;i+=step){x.fillText('m'+i,X(i)-6,H-8);}
+  if(opts.baseline!==undefined){
+    x.strokeStyle='#cbd5e1';x.setLineDash([4,4]);x.beginPath();
+    x.moveTo(padL,Y(opts.baseline));x.lineTo(W-padR,Y(opts.baseline));x.stroke();x.setLineDash([]);
+  }
+  lines.forEach(l=>{
+    x.strokeStyle=l.color;x.lineWidth=l.width||2;
+    if(l.dash)x.setLineDash(l.dash);else x.setLineDash([]);
+    x.beginPath();
+    l.data.forEach((v,i)=>{const px=X(i),py=Y(v);i?x.lineTo(px,py):x.moveTo(px,py);});
+    x.stroke();x.setLineDash([]);
+  });
+}
+function cssVar(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim();}
+
+function drawAll(){
+  const s=SIM.series;
+  const idxLines=[
+    {data:s.ci,color:'#9aa7b4',width:1.5},
+    {data:s.sm,color:cssVar('--blue')},
+    {data:s.sm2,color:'#76c08a',dash:[5,3],width:1.5},
+    {data:s.V,color:cssVar('--navy'),width:2.5},
+  ];
+  if(document.getElementById('shownaive').checked) idxLines.splice(1,0,{data:s.naive,color:cssVar('--red'),dash:[3,3],width:1.5});
+  drawChart('chartIndex',idxLines,{baseline:1,fmt:v=>v.toFixed(2)+'×'});
+  drawChart('chartBiz',[
+    {data:s.bizUser,color:cssVar('--blue'),width:2.5},
+    {data:s.bizVendor,color:cssVar('--green'),width:2.5},
+    {data:s.bizMargin,color:cssVar('--amber'),width:2},
+  ],{fmt:v=>'₦'+v.toFixed(1)});
+  drawChart('chartFactors',FACTORS.map(f=>({data:[1,...SIM.rows.map(r=>r.factors[f.key])],color:cssVar('--'+f.key)||f.color,width:1.8})),{baseline:1,fmt:v=>v.toFixed(2)+'×'});
+}
+window.addEventListener('resize',()=>{if(SIM)drawAll();});
+
+buildFactorRows();
+loadScenario();
+run();
+</script>
+</body>
+</html>

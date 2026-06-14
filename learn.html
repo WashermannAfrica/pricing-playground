@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Washermann · Learn the Idea</title>
+<link rel="icon" type="image/png" href="mark.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<header>
+  <div class="brand"><img src="wordmark.png" alt="Washermann" /><span class="tag">Pricing Playground</span></div>
+  <h1>📖 Learn the <span class="mint">Idea</span></h1>
+  <p>The whole pricing recipe explained in plain language, with everyday comparisons. About a 5-minute read.</p>
+</header>
+<nav>
+  <a href="index.html">🏠 Start here</a>
+  <a href="learn.html" class="active">📖 Learn the idea</a>
+  <a href="calculator.html">✍️ Work it out yourself</a>
+  <a href="simulator.html">📊 Simulator</a>
+</nav>
+
+<div class="wrap">
+
+  <div class="card">
+    <h2>First: what is a WashPoint?</h2>
+    <p>Think of WashPoints like <b>chips at an event</b>: you swap your cash for chips at the entrance, and inside,
+    everything is priced in chips. WashPoints work the same way — you buy them with Naira, and laundry is priced in
+    WashPoints.</p>
+    <p>Here's the special part: a WashPoint is meant to represent <b>a fixed amount of laundry</b>, not a fixed
+    amount of money. If a wash costs <b>100 WP</b> today, our goal is that it still costs about <b>100 WP</b> next
+    year — even though the Naira price of everything in Nigeria will have changed by then.</p>
+    <div class="tutor"><b>Check yourself:</b> if diesel and dollar prices rise, which should change — the <i>number of
+    points</i> a wash costs, or the <i>Naira price</i> of buying points? <br><br><b>Answer:</b> the Naira price of buying
+    points. The wash stays ~100 WP; topping up your wallet quietly costs a little more Naira. That's the whole design.</div>
+  </div>
+
+  <div class="card">
+    <h2>The one number that runs everything: V</h2>
+    <p><b>V is the Naira value of one WashPoint.</b> On day one, V = ₦0.10 — so ₦1 buys 10 points. Every price,
+    top-up and vendor payment on the platform is worked out from V. Nothing else needs managing.</p>
+    <p>Picture V as a <b>dial</b> that creeps up slowly as doing laundry gets more expensive in the real world.
+    The recipe below is simply the set of rules for how — and how fast — that dial is allowed to move.</p>
+  </div>
+
+  <div class="card">
+    <h2>Why not just pick a rate and leave it? Or follow the dollar?</h2>
+    <p><b>Leave it fixed:</b> imagine a shop that printed its price list in 2020 and never updated it. At first it's
+    fine; three years later the shop is losing money on every sale. A fixed rate quietly rots.</p>
+    <p><b>Copy the dollar:</b> now imagine the shop changes its prices every morning to match the dollar. Customers
+    learn the pattern: they stock up just before a rise, vendors cash out right after one. People start playing the
+    shop instead of using it.</p>
+    <p>So we do neither. We <b>watch</b> the real world, but we <b>decide</b> our own number — the way a central bank
+    manages a currency. Influenced by reality, never enslaved to it, and never predictable from outside.</p>
+  </div>
+
+  <div class="bigidea">
+    <small>The recipe at a glance</small>
+    Every month: <b>① compare</b> today's costs with day one → <b>② blend</b> them into one number →
+    <b>③ calm it down</b> with a 90-day memory → <b>④ apply the safety rails</b> → <b>⑤ publish</b> the new V and
+    write it all down.
+  </div>
+
+  <!-- STEP 1 -->
+  <div class="step">
+    <div class="head"><div class="num">1</div><h2>Compare with day one</h2></div>
+    <div class="body">
+      <p>We track a handful of things that genuinely drive the cost of laundry in Nigeria: what our <b>vendors</b>
+      actually charge, the <b>dollar rate</b>, <b>diesel</b>, general <b>inflation</b>, and <b>electricity</b> tariffs.</p>
+      <p>For each one we ask a single, simple question: <b>“how many times more expensive is it now than on day one?”</b></p>
+      <div class="math">Dollar was ₦1,500 on day one. Today it is ₦1,800.
+1,800 ÷ 1,500 = <b>1.20</b>   →  “the dollar is 1.20× day one” (up 20%)</div>
+      <p>We call that number a <b>factor</b>. On day one, every factor is exactly 1.00. A factor of 1.20 means
+      “up 20%”; a factor of 0.95 means “down 5%”. That's all a factor is.</p>
+      <details class="why"><summary>Why compare with day one instead of using raw prices?</summary>
+      <div>Because raw prices can't be mixed — a dollar rate in the thousands and a diesel price in the hundreds
+      would drown each other out. Turning everything into “times day one” puts them all on the same simple scale,
+      so they can be blended fairly in step 2.</div></details>
+    </div>
+  </div>
+
+  <!-- STEP 2 -->
+  <div class="step">
+    <div class="head"><div class="num">2</div><h2>Blend them into one number — the Cost Index</h2></div>
+    <div class="body">
+      <p>Not everything matters equally. What vendors actually charge matters most; electricity matters least. So
+      each factor gets a <b>share of importance</b> — like portions in a recipe — and all the shares add up to
+      exactly 100%:</p>
+      <table class="plain-tbl" style="max-width:460px">
+        <tr><th style="text-align:left">Ingredient</th><th>Share</th></tr>
+        <tr><td><span class="dot" style="background:var(--vendor)"></span>Vendor prices</td><td>45%</td></tr>
+        <tr><td><span class="dot" style="background:var(--fx)"></span>Dollar rate</td><td>25%</td></tr>
+        <tr><td><span class="dot" style="background:var(--diesel)"></span>Diesel</td><td>15%</td></tr>
+        <tr><td><span class="dot" style="background:var(--inflation)"></span>Inflation</td><td>10%</td></tr>
+        <tr><td><span class="dot" style="background:var(--electricity)"></span>Electricity</td><td>5%</td></tr>
+      </table>
+      <p style="margin-top:12px">Blending the factors with these shares produces one combined number, the
+      <b>Cost Index</b> — “how many times more expensive has <i>doing laundry</i> become, all things considered?”
+      A Cost Index of 1.15 means: about 15% more expensive than day one.</p>
+      <div class="warn"><b>Why the shares must add up to exactly 100%:</b> the dollar, diesel and vendor prices usually
+      rise <i>together</i> — they are mostly the same inflation wearing different clothes. If the shares added up to
+      more than 100%, we'd be counting that same inflation twice or three times, and V would shoot up far faster than
+      reality. Keeping the shares at exactly 100% means: if <i>everything</i> rises 20%, the Cost Index rises exactly
+      20%. Never more.</div>
+      <details class="why"><summary>How exactly are they blended? (a peek at the maths)</summary>
+      <div>Each factor is raised to the power of its share, then they're all multiplied together. On the
+      “Work it out yourself” page you'll see this done one keystroke at a time on a phone calculator — it's easier
+      than it sounds, and the page shows every intermediate number so you can check each one.</div></details>
+    </div>
+  </div>
+
+  <!-- STEP 3 -->
+  <div class="step">
+    <div class="head"><div class="num">3</div><h2>Calm it down — the 90-day memory</h2></div>
+    <div class="body">
+      <p>Markets have wild days. We don't want one crazy week to whiplash our prices, so the fresh Cost Index is
+      <b>blended with the recent past</b> before it's allowed to touch V:</p>
+      <div class="math">This month's calm number =
+   20% of this month's fresh Cost Index
+ + 80% of last month's calm number</div>
+      <p>Think of it like a <b>pot of soup on a low flame</b>: each month you stir in a small spoonful of fresh
+      ingredients (20%), but most of the pot (80%) is what was already there. New flavours show up — gradually.
+      One bad ingredient can never ruin the pot in one go.</p>
+      <p>Because each month keeps 80% of the previous month, the influence of any single month fades away over
+      roughly three months — which is why we call it a <b>90-day memory</b>.</p>
+      <div class="tutor"><b>Try it in your head:</b> the pot currently reads 1.10 and this month's fresh index jumps
+      to 1.30 (a big spike!). New value = 20% × 1.30 + 80% × 1.10 = 0.26 + 0.88 = <b>1.14</b>. A 20-point spike moved
+      the pot just 4 points. That's the protection working.</div>
+    </div>
+  </div>
+
+  <!-- STEP 4 -->
+  <div class="step">
+    <div class="head"><div class="num">4</div><h2>The safety rails</h2></div>
+    <div class="body">
+      <p>The calm number from step 3 gives us a <b>suggested new V</b> (just: ₦0.10 × the calm number). Before it's
+      published, three safety rails are applied, in order:</p>
+      <p><b>🚧 Rail 1 — The speed limit.</b> V may never move more than <b>5% in a month</b>, no matter what the data
+      says. If the suggestion is bigger, V moves 5% and stops; the rest waits for future months.</p>
+      <p><b>🤚 Rail 2 — Ignore tiny wobbles.</b> If the suggested change is <b>less than 1%</b>, V doesn't change at
+      all this month. No churn over noise.</p>
+      <p><b>🪙 Rail 3 — Round it neatly.</b> The final V is rounded to the nearest half-kobo (₦0.005), so the
+      published number is always clean.</p>
+      <div class="tip"><b>A bonus of the rails:</b> because V moves in occasional, rounded steps — and the recipe and
+      its ingredients are kept private — an outsider watching the rate learns almost nothing about what drives it.
+      They can't predict the next move. Yet <i>we</i> can re-create every value exactly, because nothing in the
+      recipe is random.</div>
+    </div>
+  </div>
+
+  <!-- STEP 5 -->
+  <div class="step">
+    <div class="head"><div class="num">5</div><h2>Publish, use, and write it all down</h2></div>
+    <div class="body">
+      <p>The new V is published and used everywhere, in three simple ways:</p>
+      <div class="math">Topping up:   your Naira ÷ (V plus a small fee)   →  WashPoints in your wallet
+A wash:       stays priced in WashPoints (e.g. 100 WP) — unchanged
+Vendor pay:   their WashPoints × (V minus a small fee)  →  Naira to their bank</div>
+      <p>The two small fees (a few percent on each side) are the platform's margin and safety cushion. They are set
+      by the finance team — the recipe never touches them.</p>
+      <p>Finally — and this is the part auditors love — every monthly update is stored <b>permanently</b> with all
+      its ingredients: every factor, where each number came from, the shares used, and the result. That record can
+      never be edited. If any transaction ever uses a rate that doesn't match the official record for that date, the
+      system flags it automatically.</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Who controls what?</h2>
+    <table class="plain-tbl">
+      <tr><th style="text-align:left">Thing</th><th style="text-align:left">Who decides it</th></tr>
+      <tr><td>The monthly value of V</td><td style="text-align:left">The recipe (automatic) — then a person reviews and approves before it goes live</td></tr>
+      <tr><td>The shares (weights) and the recipe itself</td><td style="text-align:left">Leadership + finance, with every change versioned and recorded</td></tr>
+      <tr><td>The two small fees (spreads)</td><td style="text-align:left">The finance team</td></tr>
+      <tr><td>Menu prices in WashPoints</td><td style="text-align:left">Product/ops — and they stay put; inflation never forces a menu change</td></tr>
+      <tr><td>Hand-editing V directly</td><td style="text-align:left"><b>Nobody.</b> There is no such button, on purpose.</td></tr>
+    </table>
+  </div>
+
+  <div class="tip">
+    <b>You're ready.</b> Head to <a href="calculator.html"><b>Work it out yourself</b></a> — type in a few changes
+    (“dollar up 20%, diesel up 10%…”) and watch the five steps above happen with real numbers, each one written out
+    so you can re-do it on paper.
+  </div>
+
+</div>
+<footer><img src="wordmark.png" alt="Washermann" />WashPoints Pricing Playground · internal &amp; confidential</footer>
+</body>
+</html>
